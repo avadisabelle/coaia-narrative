@@ -5,6 +5,31 @@ All notable changes to COAIA Memory will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Charts read through the shared contract in @medicine-wheel/ontology-core
+
+jgwill/medicine-wheel#199, Phase 1. The read contract this package published at 618016b
+is now the shared structural tension chart contract in `@medicine-wheel/ontology-core`
+0.31.0 (subpath `/stc-contract`), so Medicine Wheel, COAIA Narrative and their readers
+classify and read a chart store with one definition.
+
+- `src/jsonl-records.ts` re-exports the shared classification (`isEntityRecord`,
+  `isLegacyNarrativeBeatRecord`, `isRelationRecord`, `normalizeLegacyNarrativeBeat`). The
+  writer still imports them from here.
+- `coaia-narrative/contract` re-exports the shared kinds, naming scheme, parser and selectors
+  under the names it always had. `CONTRACT_VERSION` stays 2: no shape a reader sees changed.
+  `storeRevision`, `revisionOf` and `checkStore` stay here. New on it: `STC_CONTRACT_VERSION`,
+  `stepStatusOf`, `openDelayOf`, `checkChartStore`.
+- `src/shared-contract.ts` (also on `coaia-narrative/contract`): `graphToSharedStore`,
+  `graphChart`, `graphCharts`, `checkGraph`. The writer's graph as the shared store, and its
+  charts in the shared chart shape (Medicine Wheel's `StructuralTensionChart`).
+- `test-shared-contract.js` (in `npm test`): one definition, agreement with the writer on the
+  shared fixture and on `samples/`, every record parsing to itself through the shared schemas,
+  and a Medicine Wheel chart read and written here unchanged. No server, network or store file.
+- New dependency `@medicine-wheel/ontology-core` 0.31.0, pinned. The dependency runs
+  coaia-narrative → ontology-core. No MCP tool, CLI command, record or file format changed.
+
 ## [0.26.1] - 2026-10-26
 
 ### 🗣️ The method's words: tension resolves

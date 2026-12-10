@@ -9,18 +9,16 @@
  * places is not a style problem: when it drifts, a renderer does not break, it quietly
  * renders LESS. A chart holding real work looks identical to an empty one.
  *
- * HOW IT AVOIDS BEING THE THING IT WARNS ABOUT
+ * WHERE ITS DEFINITIONS LIVE NOW
  *
- * The first draft of this module re-implemented record classification by hand, and a
- * review measured it returning 73 entities where the writer's own parser returned 76 —
- * it dropped the legacy `type:"narrative_beat"` dialect and reported the losses as
- * corruption. Duplication relocated rather than removed.
- *
- * So classification is NOT defined here. `./jsonl-records.js` holds the single
- * definition, and both the writer (jsonl-preservation.ts) and this contract import it.
- * What this module adds on top is the two things the writer's parser genuinely does not
- * offer a renderer: per-line TOLERANCE (parseJsonlMemory throws on one bad line, which
- * is correct for a writer and fatal for a surface), and the selectors/naming below.
+ * Since jgwill/medicine-wheel#199 the shape is the shared structural tension chart
+ * contract in @medicine-wheel/ontology-core (0.31.0, subpath `/stc-contract`). It was
+ * taken from this module at 618016b, unchanged: entity kinds, naming scheme, MMOT and
+ * creating phases, classification (./jsonl-records.js re-exports the same predicates, so
+ * the writer and every reader still classify identically), the tolerant parser and the
+ * selectors. This module re-exports them under the names it always had, so no consumer
+ * of `coaia-narrative/contract` changes an import. What stays here is what only this
+ * package needs: its revision tokens and its store check.
  *
  * THREE RULES THIS MODULE KEEPS
  *
@@ -30,351 +28,79 @@
  * 3. Tolerant by construction, honest about what it skipped.
  */
 
-import type { Entity, JsonlRecord } from './types.js';
+import type { Entity } from './types.js';
 import {
-  isEntityRecord,
-  isLegacyNarrativeBeatRecord,
-  isRelationRecord,
-  normalizeLegacyNarrativeBeat,
-} from './jsonl-records.js';
+  ENTITY_TYPES,
+  getCurrentReality,
+  getDesiredOutcome,
+  metaString,
+  parseStore,
+} from '@medicine-wheel/ontology-core/stc-contract';
+import type { ParsedStore, StoreEntity } from '@medicine-wheel/ontology-core/stc-contract';
 
 /** Bumped when a shape changes in a way a reader must notice. */
 export const CONTRACT_VERSION = 2;
 
 // ---------------------------------------------------------------------------
-// Entity kinds
+// The shared contract, under the names this module has always published
 // ---------------------------------------------------------------------------
 
-/**
- * Every entityType this package writes. `test-contract.js` scans this package's own
- * source and fails if a kind is written that this list does not publish — so the
- * contract cannot fall behind the writer without the suite going red.
- */
-export const ENTITY_TYPES = {
-  chart: 'structural_tension_chart',
-  desiredOutcome: 'desired_outcome',
-  currentReality: 'current_reality',
-  actionStep: 'action_step',
-  narrativeBeat: 'narrative_beat',
-  wampumBelt: 'wampum_belt',
-} as const;
+export {
+  // version of the shared contract, beside this module's own
+  STC_CONTRACT_VERSION,
+  STC_CONTRACT_BASELINE,
+  // entity kinds and phases
+  ENTITY_TYPES,
+  MMOT_PHASES,
+  isMmotPhase,
+  CREATING_PHASES,
+  // naming scheme
+  chartEntityName,
+  desiredOutcomeName,
+  currentRealityName,
+  mmotBeatPrefix,
+  isMmotBeatName,
+  // parsing
+  parseStore,
+  // selectors
+  metaString,
+  isComplete,
+  getChartEntity,
+  getDesiredOutcome,
+  getCurrentReality,
+  getFlatActionSteps,
+  getChildCharts,
+  isChartComplete,
+  getTelescopedSteps,
+  getWork,
+  getMmotBeats,
+  getMmotEvaluations,
+  // added by the shared contract: lifecycle and the schema check
+  stepStatusOf,
+  openDelayOf,
+  checkChartStore,
+} from '@medicine-wheel/ontology-core/stc-contract';
 
-export type EntityType = (typeof ENTITY_TYPES)[keyof typeof ENTITY_TYPES];
+export type {
+  EntityType,
+  EntityTypeLike,
+  MmotPhase,
+  CreatingPhase,
+  MmotEvaluation,
+  StoreEntity,
+  StoreRelation,
+  ParsedStore,
+  WorkItem,
+  ChartStoreCheck,
+} from '@medicine-wheel/ontology-core/stc-contract';
 
-/**
- * `EntityType | (string & {})` rather than `EntityType | string`: the latter collapses
- * to plain `string`, which silently permits `e.entityType === 'strucutral_tension_chart'`
- * — a typo that compiles clean and renders nothing. This form keeps autocomplete AND
- * keeps the comparison checked, while still accepting kinds written by a newer writer.
- */
-export type EntityTypeLike = EntityType | (string & {});
-
-/**
- * MMOT phases, as the writer accepts them. `'full'` is included deliberately: it is the
- * tool's DEFAULT (`phase: string = 'full'`) and appears in live stores. An earlier draft
- * omitted it, which would have made a phase rail built from this list silently drop
- * every default-phase evaluation.
- */
-export const MMOT_PHASES = ['full', 'acknowledge', 'analyze', 'update', 'recommit'] as const;
-export type MmotPhase = (typeof MMOT_PHASES)[number];
-
-export const isMmotPhase = (v: unknown): v is MmotPhase =>
-  typeof v === 'string' && (MMOT_PHASES as readonly string[]).includes(v);
-
-/**
- * Fritz's creating phases, carried on a chart as `metadata.phase`. Published alongside
- * MMOT_PHASES because both occupy the key `phase` in different records, and a reader
- * that assumes one vocabulary when it holds the other gets a confident wrong answer.
- */
-export const CREATING_PHASES = ['germination', 'assimilation', 'completion'] as const;
-export type CreatingPhase = (typeof CREATING_PHASES)[number];
+/** This package's graph as the shared store, and its charts in the shared chart shape. */
+export { graphToSharedStore, graphChart, graphCharts, checkGraph } from './shared-contract.js';
 
 export type Direction = 'North' | 'South' | 'East' | 'West';
 
-// ---------------------------------------------------------------------------
-// Naming scheme
-// ---------------------------------------------------------------------------
-
-export const chartEntityName = (chartId: string) => `${chartId}_chart`;
-export const desiredOutcomeName = (chartId: string) => `${chartId}_desired_outcome`;
-export const currentRealityName = (chartId: string) => `${chartId}_current_reality`;
-
-/** MMOT narrative beats are named `${chartId}_mmot_${epochMs}`. */
-export const mmotBeatPrefix = (chartId: string) => `${chartId}_mmot_`;
-export const isMmotBeatName = (name: string, chartId: string) =>
-  name.startsWith(mmotBeatPrefix(chartId));
-
-// ---------------------------------------------------------------------------
-// Record shapes
-// ---------------------------------------------------------------------------
-
-/** One entry in a chart's MMOT trail (`chart.metadata.mmotEvaluations`). */
-export interface MmotEvaluation {
-  phase: MmotPhase | (string & {});
-  assessment: string;
-  direction?: Direction | (string & {});
-  timestamp?: string;
-}
-
-export interface StoreEntity {
-  name: string;
-  entityType: EntityTypeLike;
-  observations?: string[];
-  metadata?: Record<string, unknown>;
-  type: string;
-}
-
-export interface StoreRelation {
-  from: string;
-  to: string;
-  relationType: string;
-  metadata?: Record<string, unknown>;
-  type: 'relation';
-}
-
-export interface ParsedStore {
-  /** Keyed by entity name; a later record for the same name supersedes an earlier one. */
-  entities: Map<string, StoreEntity>;
-  relations: StoreRelation[];
-  /**
-   * Lines that were not valid JSON, or were valid JSON that the writer's own predicates
-   * do not classify as any known record. NOT a corruption count on its own — see the
-   * warning on `parseStore` about what this can and cannot detect.
-   */
-  skipped: number;
-}
-
-// ---------------------------------------------------------------------------
-// Parsing
-// ---------------------------------------------------------------------------
-
-/**
- * Parse raw JSONL store content. Pure: give it a string, get records back.
- *
- * Classification is delegated to the writer's own predicates, so every dialect the
- * writer round-trips — including the legacy top-level `type:"narrative_beat"` form — is
- * read here identically. The only behaviour added is per-line tolerance: one unparseable
- * line is skipped rather than throwing away the whole store, which is what a live
- * surface needs and what `parseJsonlMemory` deliberately does not do.
- *
- * WHAT `skipped` CANNOT TELL YOU. Since writeJsonlMemoryFile became atomic (temp +
- * rename) a reader should never see a torn file at all, and `skipped > 0` now genuinely
- * suggests a foreign or damaged line. But a store truncated by something OTHER than this
- * package can still be a syntactically perfect PREFIX — every whole line parses, and the
- * result is simply a smaller store with `skipped === 0`. No reader can detect that from
- * content alone. If that matters to a caller, compare entity counts across reads.
- */
-export function parseStore(raw: string): ParsedStore {
-  const entities = new Map<string, StoreEntity>();
-  const relations: StoreRelation[] = [];
-  let skipped = 0;
-
-  for (const line of raw.split('\n')) {
-    if (line.trim() === '') continue;
-
-    let record: JsonlRecord;
-    try {
-      const parsed: unknown = JSON.parse(line);
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-        skipped++;
-        continue;
-      }
-      record = parsed as JsonlRecord;
-    } catch {
-      skipped++;
-      continue;
-    }
-
-    if (isEntityRecord(record)) {
-      entities.set(record.name as string, record as unknown as StoreEntity);
-    } else if (isRelationRecord(record)) {
-      relations.push(record as unknown as StoreRelation);
-    } else if (isLegacyNarrativeBeatRecord(record)) {
-      const normalized = normalizeLegacyNarrativeBeat(record) as unknown as StoreEntity;
-      entities.set(normalized.name, normalized);
-    } else {
-      skipped++;
-    }
-  }
-
-  return { entities, relations, skipped };
-}
-
 /** The writer's `Entity` shape, for callers already holding a KnowledgeGraph. */
 export type { Entity };
-
-// ---------------------------------------------------------------------------
-// Selectors
-// ---------------------------------------------------------------------------
-
-const meta = (e?: StoreEntity): Record<string, unknown> => (e && e.metadata) || {};
-
-/** Read a string-valued metadata key, or undefined when absent or the wrong type. */
-export function metaString(e: StoreEntity | undefined, key: string): string | undefined {
-  const v = meta(e)[key];
-  return typeof v === 'string' ? v : undefined;
-}
-
-/** A step or chart is complete when `metadata.completionStatus` is exactly true. */
-export const isComplete = (e: StoreEntity | undefined): boolean =>
-  meta(e)['completionStatus'] === true;
-
-export const getChartEntity = (s: ParsedStore, chartId: string) =>
-  s.entities.get(chartEntityName(chartId));
-export const getDesiredOutcome = (s: ParsedStore, chartId: string) =>
-  s.entities.get(desiredOutcomeName(chartId));
-export const getCurrentReality = (s: ParsedStore, chartId: string) =>
-  s.entities.get(currentRealityName(chartId));
-
-/**
- * FLAT action steps only — `action_step` entities carrying this chart's id.
- *
- * Read the name literally: this is NOT "the chart's work". Only steps passed in the
- * `actionSteps[]` array at chart creation become `action_step` entities. `add_action_step`
- * creates a TELESCOPED CHILD CHART instead, and its step is that child's desired outcome.
- * In the live seat store, 49 of 71 charts carry a parent — most work is telescoped and
- * invisible here. Use `getWork` unless you specifically want the flat ones.
- */
-export function getFlatActionSteps(s: ParsedStore, chartId: string): StoreEntity[] {
-  const out: StoreEntity[] = [];
-  for (const e of s.entities.values()) {
-    if (e.entityType === ENTITY_TYPES.actionStep && meta(e)['chartId'] === chartId) {
-      out.push(e);
-    }
-  }
-  return out;
-}
-
-/**
- * Charts telescoped beneath this one — full charts whose `parentChart` points back here.
- */
-export function getChildCharts(s: ParsedStore, chartId: string): StoreEntity[] {
-  const out: StoreEntity[] = [];
-  for (const e of s.entities.values()) {
-    if (e.entityType === ENTITY_TYPES.chart && meta(e)['parentChart'] === chartId) {
-      out.push(e);
-    }
-  }
-  return out;
-}
-
-/**
- * A child chart is complete when the chart itself is, or when its desired outcome is:
- * mark_action_complete on a telescoped result writes to the outcome.
- */
-export function isChartComplete(s: ParsedStore, chartId: string): boolean {
-  return isComplete(getChartEntity(s, chartId)) || isComplete(getDesiredOutcome(s, chartId));
-}
-
-/**
- * The child charts each flat step of this chart was telescoped into, keyed by step name.
- * Writers record the link from either side: the step names its child
- * (`telescopedChartId`, or `telescopedToChartId`), or the child names its step
- * (`parentActionStep`, what this package's telescopeActionStep writes). A step and the
- * chart it opened into are one unit of work, counted once, through the step.
- */
-export function getTelescopedSteps(s: ParsedStore, chartId: string): Map<string, string> {
-  const out = new Map<string, string>();
-  const steps = new Set(getFlatActionSteps(s, chartId).map(e => e.name));
-  for (const name of steps) {
-    const e = s.entities.get(name);
-    const child = metaString(e, 'telescopedChartId') ?? metaString(e, 'telescopedToChartId');
-    if (child && getChartEntity(s, child)) out.set(name, child);
-  }
-  for (const c of getChildCharts(s, chartId)) {
-    const step = metaString(c, 'parentActionStep');
-    if (step && steps.has(step) && !out.has(step)) out.set(step, metaString(c, 'chartId') ?? c.name.replace(/_chart$/, ''));
-  }
-  return out;
-}
-
-/** One unit of work on a chart, whether it is a flat step or a telescoped child. */
-export interface WorkItem {
-  /** Entity name for a flat step; the CHILD CHART's id for a telescoped one. */
-  id: string;
-  title: string;
-  completed: boolean;
-  dueDate?: string;
-  updatedAt?: string;
-  /** True when `id` is a child chart that no flat step stands for. */
-  telescoped: boolean;
-  /** For a flat step that was telescoped: the child chart it opened into. */
-  childChartId?: string;
-  /** The underlying record, for callers that need more than the summary. */
-  entity: StoreEntity;
-}
-
-/**
- * Everything a chart is actually holding: flat action steps PLUS telescoped children,
- * in one list. This is what a progress indicator or a chart view wants — counting only
- * flat steps is precisely the bug that made get_chart_progress report 0/0 for charts
- * full of telescoped work.
- */
-export function getWork(s: ParsedStore, chartId: string): WorkItem[] {
-  const out: WorkItem[] = [];
-  const telescoped = getTelescopedSteps(s, chartId);
-  const claimed = new Set(telescoped.values());
-
-  for (const e of getFlatActionSteps(s, chartId)) {
-    const childChartId = telescoped.get(e.name);
-    out.push({
-      id: e.name,
-      title: e.observations?.[0] ?? e.name,
-      completed: isComplete(e),
-      dueDate: metaString(e, 'dueDate'),
-      updatedAt: metaString(e, 'updatedAt'),
-      telescoped: false,
-      ...(childChartId ? { childChartId } : {}),
-      entity: e,
-    });
-  }
-
-  for (const e of getChildCharts(s, chartId)) {
-    const childId = metaString(e, 'chartId') ?? e.name.replace(/_chart$/, '');
-    if (claimed.has(childId)) continue; // counted through the step it opened from
-    const childOutcome = getDesiredOutcome(s, childId);
-    out.push({
-      id: childId,
-      title: childOutcome?.observations?.[0] ?? childId,
-      completed: isChartComplete(s, childId),
-      dueDate: metaString(e, 'dueDate'),
-      updatedAt: metaString(e, 'updatedAt'),
-      telescoped: true,
-      entity: e,
-    });
-  }
-
-  return out;
-}
-
-export function getMmotBeats(s: ParsedStore, chartId: string): StoreEntity[] {
-  const out: StoreEntity[] = [];
-  for (const e of s.entities.values()) {
-    if (e.entityType === ENTITY_TYPES.narrativeBeat && isMmotBeatName(e.name, chartId)) {
-      out.push(e);
-    }
-  }
-  return out;
-}
-
-/**
- * The chart's MMOT trail, normalized. Lives on the CHART entity's metadata, not on
- * current reality — the two are separate records, and a caller may write the trail
- * while deliberately leaving current reality alone.
- */
-export function getMmotEvaluations(chart: StoreEntity | undefined): MmotEvaluation[] {
-  const raw = meta(chart)['mmotEvaluations'];
-  if (!Array.isArray(raw)) return [];
-  return raw.map((ev) => {
-    const r = (ev || {}) as Record<string, unknown>;
-    return {
-      phase: String(r['phase'] ?? ''),
-      assessment: String(r['assessment'] ?? ''),
-      direction: typeof r['direction'] === 'string' ? r['direction'] : undefined,
-      timestamp: typeof r['timestamp'] === 'string' ? r['timestamp'] : undefined,
-    };
-  });
-}
 
 /**
  * A content-derived revision token for the WHOLE store — newest timestamp, plus the
