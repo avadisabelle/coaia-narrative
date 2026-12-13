@@ -5,7 +5,7 @@ All notable changes to COAIA Memory will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.27.0] - 2026-12-13
 
 ### Charts read through the shared contract in @medicine-wheel/ontology-core
 
@@ -27,8 +27,10 @@ classify and read a chart store with one definition.
 - `test-shared-contract.js` (in `npm test`): one definition, agreement with the writer on the
   shared fixture and on `samples/`, every record parsing to itself through the shared schemas,
   and a Medicine Wheel chart read and written here unchanged. No server, network or store file.
-- New dependency `@medicine-wheel/ontology-core` 0.31.0, pinned. The dependency runs
-  coaia-narrative → ontology-core. No MCP tool, CLI command, record or file format changed.
+- New dependency `@medicine-wheel/ontology-core` `^0.31.0`, which accepts 0.31.x only. A
+  consumer that also depends on ontology-core 0.31.x then installs one copy, and the suite's
+  patch releases reach this package. The dependency runs coaia-narrative → ontology-core. No
+  MCP tool, CLI command, record or file format changed.
 
 ## [0.26.1] - 2026-10-26
 
