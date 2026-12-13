@@ -1,5 +1,5 @@
 /**
- * Record classification for the JSONL store — pure, no I/O, no imports beyond types.
+ * Record classification for the JSONL store — pure, no I/O.
  *
  * WHY THIS FILE EXISTS
  *
@@ -9,13 +9,21 @@
  * it dropped the legacy `type:"narrative_beat"` dialect this package still writes and
  * reads, losing real beats AND reporting them as corruption.
  *
- * Splitting them out costs nothing and means classification has exactly one definition.
- * jsonl-preservation.ts imports it, so the writer round-trips through these; contract.ts
- * imports it, so a reader classifies identically. They cannot drift, because there is
- * no second copy to drift from.
+ * Classification has exactly one definition. Since jgwill/medicine-wheel#199 it is the
+ * shared structural tension chart contract in @medicine-wheel/ontology-core, taken from
+ * this file at 618016b. jsonl-preservation.ts imports it from here, so the writer
+ * round-trips through it; contract.ts re-exports it, so a reader classifies identically;
+ * and the Medicine Wheel reads with the same predicates.
  */
 
 import type { Entity, JsonlRecord } from './types.js';
+import { normalizeLegacyNarrativeBeat as normalizeShared } from '@medicine-wheel/ontology-core/stc-contract';
+
+export {
+  isEntityRecord,
+  isLegacyNarrativeBeatRecord,
+  isRelationRecord,
+} from '@medicine-wheel/ontology-core/stc-contract';
 
 export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -30,48 +38,11 @@ export function removeUndefined<T extends Record<string, unknown>>(record: T): T
   return record;
 }
 
-export function isEntityRecord(record: JsonlRecord): boolean {
-  return record.type === 'entity' && typeof record.name === 'string';
-}
-
 /**
- * The older on-disk dialect: a beat written with `type:"narrative_beat"` at the top
- * level instead of `type:"entity"` + `entityType:"narrative_beat"`. Still present in
- * live stores, still round-tripped by serializeEntity, still asserted by
- * test-metadata-preservation.js. A reader that does not know this dialect silently
- * renders fewer beats than exist.
+ * The older on-disk dialect normalized to an entity: a beat written with
+ * `type:"narrative_beat"` at the top level, its narrative fields moved under metadata.
+ * Still present in live stores, still round-tripped by serializeEntity.
  */
-export function isLegacyNarrativeBeatRecord(record: JsonlRecord): boolean {
-  return record.type === 'narrative_beat' && typeof record.name === 'string';
-}
-
-export function isRelationRecord(record: JsonlRecord): boolean {
-  return record.type === 'relation' &&
-    typeof record.from === 'string' &&
-    typeof record.to === 'string' &&
-    typeof record.relationType === 'string';
-}
-
 export function normalizeLegacyNarrativeBeat(record: JsonlRecord): Entity {
-  const metadata = {
-    ...(isObject(record.metadata) ? record.metadata : {}),
-    narrative: isObject(record.metadata) && record.metadata.narrative !== undefined
-      ? record.metadata.narrative
-      : record.narrative,
-    relationalAlignment: isObject(record.metadata) && record.metadata.relationalAlignment !== undefined
-      ? record.metadata.relationalAlignment
-      : record.relational_alignment,
-    fourDirections: isObject(record.metadata) && record.metadata.fourDirections !== undefined
-      ? record.metadata.fourDirections
-      : record.four_directions
-  };
-
-  return removeUndefined({
-    ...record,
-    type: 'narrative_beat',
-    name: record.name as string,
-    entityType: 'narrative_beat',
-    observations: Array.isArray(record.observations) ? record.observations as string[] : [],
-    metadata: removeUndefined(metadata)
-  }) as Entity;
+  return normalizeShared(record) as unknown as Entity;
 }
