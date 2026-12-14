@@ -5,6 +5,18 @@ All notable changes to COAIA Memory will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.1] - 2026-12-14
+
+### The steward and Mission readers are published from `coaia-narrative/contract`
+
+0.28.0 moved to `@medicine-wheel/ontology-core` 0.32.x and re-exported `STC_CONTRACT_VERSION`, which is 2,
+but not the names version 2 adds. A reader that takes the contract from `coaia-narrative/contract`, as
+Asterion's mapper does, could not read a chart's steward or its Missions. The module now re-exports
+`MISSION_ENDINGS`, `stewardsOf`, `missionEnded`, `liveMissionOf`, `missionHistoryOf`, `missionsOfChart`,
+`missionProblems`, `beginMission` and `endMission`, and the types `StewardRecord`, `MissionRecord`,
+`MissionEnding` and `SessionRecord`. They are the shared functions, and `test-shared-contract.js` reads the
+wheel's `fixtures/stc/missions.jsonl` through them.
+
 ## [0.28.0] - 2026-12-13
 
 ### Charts read through @medicine-wheel/ontology-core 0.32.x

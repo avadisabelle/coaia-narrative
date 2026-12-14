@@ -51,6 +51,20 @@ for (const name of ['isEntityRecord', 'isLegacyNarrativeBeatRecord', 'isRelation
 for (const name of ['parseStore', 'getWork', 'getFlatActionSteps', 'getChildCharts', 'getTelescopedSteps', 'isChartComplete', 'getMmotEvaluations', 'metaString']) {
   check(`contract's ${name} is the shared one`, C[name] === S[name]);
 }
+for (const name of ['stewardsOf', 'missionEnded', 'liveMissionOf', 'missionHistoryOf', 'missionsOfChart', 'missionProblems', 'beginMission', 'endMission']) {
+  check(`contract's ${name} is the shared one (stc contract version 2)`, typeof S[name] === 'function' && C[name] === S[name]);
+}
+check('contract publishes the shared MISSION_ENDINGS', C.MISSION_ENDINGS === S.MISSION_ENDINGS);
+{
+  const missions = C.parseStore(fixture('missions.jsonl'));
+  const shared = C.checkChartStore(missions);
+  check(`the wheel's Mission fixture conforms through this module (${shared.charts} charts)`, shared.conforms, shared.problems.slice(0, 3).join(' | '));
+  const child = missions.entities.get('chart_1797199000001_chart');
+  check('its live Mission reads through this module', C.liveMissionOf(child)?.missionId?.startsWith('run_request:'), JSON.stringify(C.liveMissionOf(child)));
+  check('its ended Missions read oldest first', C.missionHistoryOf(child).map((m) => m.ending).join(',') === 'declined,closed', C.missionHistoryOf(child).map((m) => m.ending).join(','));
+  const parent = missions.entities.get('chart_1797199000000_chart');
+  check('the parent names a steward and a co-steward', Boolean(C.stewardsOf(parent).steward?.personId) && C.stewardsOf(parent).coStewards.length === 1);
+}
 check('contract publishes the shared ENTITY_TYPES object', C.ENTITY_TYPES === S.ENTITY_TYPES);
 check('contract publishes the shared MMOT_PHASES', C.MMOT_PHASES === S.MMOT_PHASES);
 

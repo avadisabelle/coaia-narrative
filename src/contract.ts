@@ -79,6 +79,16 @@ export {
   stepStatusOf,
   openDelayOf,
   checkChartStore,
+  // contract version 2 (ontology-core 0.32.0): the steward and the Mission on a chart
+  MISSION_ENDINGS,
+  stewardsOf,
+  missionEnded,
+  liveMissionOf,
+  missionHistoryOf,
+  missionsOfChart,
+  missionProblems,
+  beginMission,
+  endMission,
 } from '@medicine-wheel/ontology-core/stc-contract';
 
 export type {
@@ -92,6 +102,10 @@ export type {
   ParsedStore,
   WorkItem,
   ChartStoreCheck,
+  StewardRecord,
+  MissionRecord,
+  MissionEnding,
+  SessionRecord,
 } from '@medicine-wheel/ontology-core/stc-contract';
 
 /** This package's graph as the shared store, and its charts in the shared chart shape. */
