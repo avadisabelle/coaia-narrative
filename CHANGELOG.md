@@ -5,6 +5,20 @@ All notable changes to COAIA Memory will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-12-13
+
+### Charts read through @medicine-wheel/ontology-core 0.32.x
+
+jgwill/medicine-wheel#199. `@medicine-wheel/ontology-core` 0.32.0 is stc contract version 2: a chart may
+name its steward and co-stewards (`metadata.steward`, `metadata.coStewards`), its live Mission
+(`metadata.mission`) and its ended Missions (`metadata.missionHistory`). The dependency moves from
+`^0.31.0` to `^0.32.0`, so a project that installs this package with Miadi or the wheel holds one
+ontology-core. In 0.x the middle number breaks a `^` range, so this is a minor release.
+
+Charts this package writes are unchanged. A chart that carries the new fields is read and checked
+with them: `checkChartStore` reports a live Mission that has ended, an ended one with no ending, a
+history out of order, and one Mission on two charts.
+
 ## [0.27.0] - 2026-12-13
 
 ### Charts read through the shared contract in @medicine-wheel/ontology-core
