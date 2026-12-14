@@ -1,6 +1,6 @@
 {
   "name": "coaia-narrative",
-  "version": "0.28.0",
+  "version": "0.28.1",
   "description": "Creative Orientation AI Agentic Memories - Narrative Beat Extension with IAIP relational integration",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
