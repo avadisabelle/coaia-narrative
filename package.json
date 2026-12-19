@@ -1,6 +1,6 @@
 {
   "name": "coaia-narrative",
-  "version": "0.28.1",
+  "version": "0.29.0",
   "description": "Creative Orientation AI Agentic Memories - Narrative Beat Extension with IAIP relational integration",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -54,7 +54,7 @@
   "author": "avadisabelle",
   "license": "MIT",
   "dependencies": {
-    "@medicine-wheel/ontology-core": "^0.32.0",
+    "@medicine-wheel/ontology-core": "^0.34.0",
     "@modelcontextprotocol/sdk": "^0.6.0",
     "dotenv": "^15.0.1",
     "js-yaml": "^4.1.1",
