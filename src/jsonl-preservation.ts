@@ -129,16 +129,20 @@ function serializeRelation(relation: Relation, original?: JsonlRecord): JsonlRec
   });
 }
 
-function findRecord(records: JsonlRecord[], key: string): JsonlRecord | undefined {
-  return records.find((record) => {
-    if ((isEntityRecord(record) || isLegacyNarrativeBeatRecord(record)) && record.name === key) {
-      return true;
+/** Each record under its key, the first of a key kept, so a check of every record takes one pass. */
+function indexRecords(records: JsonlRecord[]): Map<string, JsonlRecord> {
+  const byKey = new Map<string, JsonlRecord>();
+  for (const record of records) {
+    const key = isEntityRecord(record) || isLegacyNarrativeBeatRecord(record)
+      ? (record.name as string)
+      : isRelationRecord(record)
+        ? relationKey(record as unknown as Relation)
+        : undefined;
+    if (key !== undefined && !byKey.has(key)) {
+      byKey.set(key, record);
     }
-    if (isRelationRecord(record)) {
-      return relationKey(record as unknown as Relation) === key;
-    }
-    return false;
-  });
+  }
+  return byKey;
 }
 
 function validateRecordPreservation(
@@ -152,6 +156,7 @@ function validateRecordPreservation(
 
   const currentEntityNames = new Set(graph.entities.map((entity) => entity.name));
   const currentRelationKeys = new Set(graph.relations.map((relation) => relationKey(relation)));
+  const afterByKey = indexRecords(afterRecords);
   const failures: string[] = [];
 
   for (const before of beforeRecords) {
@@ -161,7 +166,7 @@ function validateRecordPreservation(
         continue;
       }
 
-      const after = findRecord(afterRecords, name);
+      const after = afterByKey.get(name);
       if (!after) {
         failures.push(`${name}: record missing after write`);
         continue;
@@ -189,7 +194,7 @@ function validateRecordPreservation(
         continue;
       }
 
-      const after = findRecord(afterRecords, key);
+      const after = afterByKey.get(key);
       if (!after) {
         failures.push(`${key}: relation missing after write`);
         continue;

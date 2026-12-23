@@ -5,6 +5,15 @@ All notable changes to COAIA Memory will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.1] - unreleased
+
+### A save takes a time proportional to the store
+
+avadisabelle/coaia-narrative#64. Before each write, the preservation check looks for every record of the
+file in what is about to be written. It searched the whole list again for each record, so the time grew
+with the square of the store: 12.7 s for one GitHub comment on a store of 8,213 records. It now indexes
+the records once, and the same comment takes 1.2 s. What is written, and what is refused, is unchanged.
+
 ## [0.29.0] - 2026-12-19
 
 ### Charts read through @medicine-wheel/ontology-core 0.34.x

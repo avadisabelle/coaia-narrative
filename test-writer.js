@@ -9,7 +9,7 @@
  */
 
 import { spawnSync } from 'child_process';
-import { mkdtempSync, rmSync, readFileSync } from 'fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import {
@@ -206,6 +206,23 @@ try {
   const ids = [];
   for (let i = 0; i < 4; i++) ids.push((await burst.createStructuralTensionChart(`Outcome ${i}`, 'nothing yet', '2026-12-01T00:00:00Z')).chartId);
   check('four charts, four ids, four charts in the store', new Set(ids).size === 4 && charts(store(join(dir, 'burst.jsonl'))).length === 4, ids.join(','));
+
+  console.log('\n📋 a save takes a time proportional to the store (avadisabelle/coaia-narrative#64)');
+  const large = join(dir, 'large.jsonl');
+  const many = [];
+  for (let i = 0; i < 2000; i++) {
+    many.push({ type: 'entity', name: `n${i}`, entityType: 'note', observations: ['x'] });
+    for (let k = 1; k <= 3; k++) many.push({ type: 'relation', from: `n${i}`, to: `n${(i + k) % 2000}`, relationType: 'near' });
+  }
+  writeFileSync(large, many.map((r) => JSON.stringify(r)).join('\n'));
+  const cpu = process.cpuUsage();
+  await new KnowledgeGraphManager(large).addObservations([{ entityName: 'n7', contents: ['y'] }]);
+  const { user, system } = process.cpuUsage(cpu);
+  const seconds = (user + system) / 1e6;
+  const written = readFileSync(large, 'utf8').split('\n').filter(Boolean).length;
+  check('one line added to a store of 8,000 records takes under 1.5 s of processor', seconds < 1.5, `${seconds.toFixed(1)} s`);
+  check('and every record is still there', written === many.length, `${written}`);
+
   console.log('\n📋 a store says whether it follows the contract');
   const { checkStore } = await import('coaia-narrative/contract');
   const good = checkStore(readFileSync(file, 'utf8'));
